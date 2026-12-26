@@ -1,0 +1,5 @@
+cenario,x_a,x_e,Rc,pico_I,dia_pico,infeccoes_1ano,taxa_ataque_pct
+Sem intervenção,0.0,0.0,1.5144,398.15,138,5868.9,58.69
+Só água,0.2,0.0,1.2115,100.05,259,3056.4,30.56
+Só esgoto,0.0,0.2,1.2115,100.44,259,3063.8,30.64
+Água + esgoto,0.2,0.2,0.9692,1.0,0,23.3,0.23

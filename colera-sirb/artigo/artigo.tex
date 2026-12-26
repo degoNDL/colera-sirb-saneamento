@@ -1,0 +1,180 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{mathptmx,amsmath,graphicx,booktabs,caption,xcolor,titlesec,microtype,tikz,enumitem}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{figuras/}}
+\input{numeros.tex}
+\definecolor{az}{HTML}{257DE0}\definecolor{la}{HTML}{F47230}
+\titleformat{\section}{\sffamily\bfseries\large}{}{0pt}{}
+\titleformat{\subsection}{\sffamily\bfseries\normalsize}{}{0pt}{}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\captionsetup{font=small,labelfont={bf,sf},labelsep=period,skip=4pt}
+\setlength{\parskip}{0pt}\setlength{\textfloatsep}{9pt}\setlength{\floatsep}{8pt}\setlength{\intextsep}{8pt}
+\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.85}
+\newcommand{\up}[1]{\textsuperscript{#1}}
+% >>> TROCAR pelo endereço do seu repositório antes de entregar <<<
+\newcommand{\repositorio}{\colorbox{yellow}{\texttt{[INSERIR LINK DO GITHUB]}}}
+\hypersetup{pdftitle={Modelagem da transmissão da cólera com reservatório aquático},pdfauthor={Diego Clebson Nogueira de Lima}}
+\begin{document}
+\noindent{\sffamily\bfseries\LARGE Modelagem da transmissão da cólera com reservatório aquático: efeitos do saneamento sobre o número básico de reprodução\par}
+\vspace{7pt}
+\noindent{\sffamily\bfseries Diego Clebson Nogueira de Lima}\\
+{\small Bacharelado em Sistemas de Informação, Universidade Federal Rural de Pernambuco (UFRPE), Recife, Brasil}
+
+\vspace{7pt}
+\noindent{\sffamily\bfseries Resumo.} A cólera se transmite principalmente pela água contaminada, e o saneamento pode agir em dois pontos: reduzir a exposição das pessoas à água (tratamento e abastecimento) ou reduzir a chegada de vibriões à água (esgotamento). Usamos um modelo compartimental SIR-B, com um reservatório aquático de \textit{Vibrio cholerae}, para comparar as duas medidas. O número de reprodução com controle é $R_c = R_0(1-x_a)(1-x_e)$, em que $x_a$ e $x_e$ são as reduções obtidas na água e no esgoto. As duas medidas têm, portanto, o mesmo efeito sobre o limiar. No caso-base ($R_0=\Rzero$), uma medida isolada precisa atingir \UmaBase\% de redução para impedir o surto; duas medidas iguais precisam de \CadaBase\% cada. Uma redução de 20\% em só uma delas ainda permite epidemia, mas aplicada às duas leva a $R_c=\RcAmbas$. A equivalência desaparece quando a contaminação também vem de fora da comunidade: com o mesmo $R_c=\ImpRc$, agir só no esgoto resultou em \ImpRazao\ vez o número de infecções de agir só na água. O número de reprodução indica se um surto se sustenta, mas não basta para escolher entre medidas de saneamento.
+
+\section*{Introdução}
+Em 2024, 60 países notificaram mais de 560 mil casos de cólera e mais de 6 mil mortes\up{1}. No Brasil, a sétima pandemia entrou pela Amazônia em 1991 e atingiu todos os estados do Nordeste até o fim de 1992; os últimos casos autóctones daquele ciclo são de 2005\up{2}. Em Pernambuco, 106 dos 168 municípios notificaram casos em 1992. Entre eles, a proporção de domicílios sem água da rede geral foi a variável que mais contribuiu para explicar a incidência, e a falta de rede de esgoto também se associou a taxas maiores\up{3}. O problema de infraestrutura persiste: um levantamento do Tribunal de Contas do Estado, com dados do SINISA, aponta 71,6\% de atendimento com água tratada e 29,4\% com coleta e tratamento de esgoto em Pernambuco, abaixo das médias nacionais de 84,1\% e 62,3\%\up{4}.
+
+Modelos do tipo SIR supõem contágio direto entre pessoas\up{5}. Na cólera, o infectado contamina a água, e a água infecta outras pessoas. Codeço\up{6} representou esse ciclo acrescentando ao SIR um compartimento para a concentração de vibriões na água. Trabalhos posteriores incluíram também a transmissão direta\up{7} e estimaram $R_0$ entre 1,11 e 2,72 nas províncias do Zimbábue na epidemia de 2008--2009\up{8}. Já a evidência de campo sobre saneamento é limitada: uma revisão sistemática encontrou 18 estudos de intervenção contra a cólera, dos quais só cinco mediram desfechos de saúde\up{9}.
+
+Este trabalho responde a três perguntas: (i) quanto cada medida de saneamento precisa reduzir a transmissão para impedir um surto; (ii) se combinar medidas diminui essa exigência; e (iii) se medidas com o mesmo $R_c$ protegem igualmente. O código é aberto, reproduz limiares já publicados e permite trocar os parâmetros pelos de outra comunidade.
+
+\begin{figure}[b]
+\centering
+\begin{tikzpicture}[>=Latex,font=\sffamily\small,
+ c/.style={draw=black!70,rounded corners=2pt,minimum width=2.5cm,minimum height=0.95cm,align=center,line width=.7pt},node distance=2.5cm]
+\node[c](S){$S$\\[-2pt]\footnotesize suscetíveis};\node[c,right=of S](I){$I$\\[-2pt]\footnotesize infectados};\node[c,right=of I](R){$R$\\[-2pt]\footnotesize recuperados};
+\node[c,below=1.15cm of I,fill=az!10](B){$B$\\[-2pt]\footnotesize vibriões na água};
+\draw[->,line width=.8pt](S)--node[above]{\footnotesize $a(1-x_a)\frac{B}{K+B}$}(I);
+\draw[->,line width=.8pt](I)--node[above]{\footnotesize $r$}(R);
+\draw[->,dashed,la,line width=1pt](I)--node[right,black]{\footnotesize $e(1-x_e)$\quad\textcolor{la}{\textbf{esgoto}}}(B);
+\draw[->,dashed,az,line width=1pt](B.west)-|node[pos=.75,left,black]{\footnotesize\textcolor{az}{\textbf{água}} (exposição)}([xshift=1.25cm]S.east);
+\draw[<-](B.east)--++(1.3,0)node[right]{\footnotesize $\phi$ (entrada externa)};
+\draw[->](B.south)--++(0,-.5)node[right]{\footnotesize $\delta$ (perda)};
+\end{tikzpicture}
+\caption{Modelo SIR-B. Setas cheias entre $S$, $I$ e $R$ são fluxos de pessoas; as tracejadas mostram onde cada medida de saneamento atua. Nascimentos e mortes (taxa $n$) foram omitidos do desenho.}
+\end{figure}
+
+\section*{Resultados}
+\subsection*{As duas medidas têm o mesmo efeito sobre o limiar}
+No equilíbrio sem doença e sem entrada externa ($\phi=0$), a matriz de próxima geração fornece
+\begin{equation}
+R_0=\frac{a\,e\,H}{K\,\delta\,(r+n)},\qquad R_c=R_0\,(1-x_a)(1-x_e).\label{eq:rc}
+\end{equation}
+A leitura é direta: um infectado despeja $e/(r+n)$ vibriões por mL ao longo da infecção, eles permanecem $1/\delta$ dias na água, e cada unidade gera $aH/K$ infecções por dia. Como $x_a$ e $x_e$ entram como fatores simétricos, uma redução de mesma proporção na água ou no esgoto produz o mesmo $R_c$.
+
+No caso-base, $R_0=\Rzero$. Sem intervenção, o pico chega a \PicoSem\ infectados simultâneos no dia \DiaSem, e \AtqSem\% da população se infecta em um ano (Tabela 1 e Fig.~2). Reduzir 20\% só na água ou só no esgoto baixa o número de reprodução para \RcAgua: a epidemia diminui e atrasa, mas ocorre. As duas curvas praticamente coincidem (\InfAgua\ e \InfEsgoto\ infecções) porque a concentração de vibriões fica bem abaixo de $K$, faixa em que o risco cresce quase em proporção a $B$. Com 20\% nas duas frentes, $R_c=\RcAmbas$ e o primeiro caso gera apenas \InfAmbas\ infecções em um ano.
+
+\begin{table}[h]
+\centering\small
+\caption{Resultados em um ano após a entrada de um infectado em uma população de 10 mil pessoas.}
+\begin{tabular}{lcccccc}
+\toprule
+Cenário & $x_a$ & $x_e$ & $R_c$ & Pico de $I$ & Dia do pico & Infecções (\% da pop.)\\
+\midrule
+Sem intervenção & 0 & 0 & \RcSem & \PicoSem & \DiaSem & \InfSem\ (\AtqSem\%)\\
+Só água & 20\% & 0 & \RcAgua & \PicoAgua & \DiaAgua & \InfAgua\ (\AtqAgua\%)\\
+Só esgoto & 0 & 20\% & \RcEsgoto & \PicoEsgoto & \DiaEsgoto & \InfEsgoto\ (\AtqEsgoto\%)\\
+Água + esgoto & 20\% & 20\% & \RcAmbas & \PicoAmbas & \DiaAmbas & \InfAmbas\ (\AtqAmbas\%)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=.97\textwidth]{fig2_dinamica}
+\caption{Efeito de uma redução de 20\%. (\textbf{a}) Infectados ao longo do tempo. (\textbf{b}) Infecções acumuladas. As curvas ``só água'' e ``só esgoto'' se sobrepõem.}
+\end{figure}
+
+\subsection*{Combinar medidas reduz a exigência sobre cada uma}
+Impondo $R_c=1$ na equação~(\ref{eq:rc}), uma medida isolada precisa atingir $x^*=1-1/R_0$, e duas medidas iguais, $x^{**}=1-1/\sqrt{R_0}$ cada. No caso-base, são \UmaBase\% contra \CadaBase\% (Fig.~3a). Para o maior $R_0$ estimado no Zimbábue (2,72), a exigência sobe para \UmaZimb\% e \CadaZimb\% (Fig.~3b). A combinação não diminui a soma dos esforços; ela troca uma meta alta por duas metas menores.
+
+A redução $x$ não é igual à cobertura do serviço. Se a tecnologia bloqueia uma fração $\varepsilon$ da contaminação de quem é atendido, então $x=\varepsilon\times$cobertura. Com $\varepsilon=0{,}8$, valor ilustrativo, a medida isolada exigiria \CoberturaBase\% de cobertura no caso-base e \CoberturaZimb\% com $R_0=2{,}72$. Se $\varepsilon<1-1/R_0$, nem a cobertura universal dessa medida, sozinha, impede o surto.
+
+\begin{figure}[t]
+\centering\includegraphics[width=.97\textwidth]{fig3_limiar}
+\caption{Limiar de controle. (\textbf{a}) $R_c$ para cada combinação de reduções; a linha marca $R_c=1$. (\textbf{b}) Redução necessária em função de $R_0$. A faixa cinza mostra a variação entre províncias do Zimbábue\up{8}.}
+\end{figure}
+
+\subsection*{Com contaminação externa, a água protege mais}
+Rios e canais podem trazer vibriões de outras localidades. Nesse caso ($\phi>0$) sempre há infecções, mesmo com $R_c<1$. Enquanto quase toda a população é suscetível, o número de infecções por dia se aproxima de
+\begin{equation}
+\Lambda\approx\frac{a(1-x_a)\,H\,\phi}{K\,\delta\,(1-R_c)}.\label{eq:imp}
+\end{equation}
+O fator $(1-x_e)$ só aparece dentro de $R_c$, mas $(1-x_a)$ aparece também no numerador. O esgotamento local limita a amplificação dos casos, porém não filtra o que já chega contaminado; o tratamento da água faz as duas coisas. Com $\phi=10$ células/mL/dia e redução de 50\% em uma única medida ($R_c=\ImpRc$ nos dois casos), houve \ImpAgua\ infecções em um ano com intervenção na água e \ImpEsgoto\ com intervenção no esgoto (Fig.~4a).
+
+\subsection*{A conclusão resiste à incerteza, mas a meta aumenta}
+Variamos todos os parâmetros em $\pm$50\%. O surto foi possível ($R_0>1$) em \FracSurto\% dos 2.000 conjuntos sorteados. Para manter $R_c<1$ em 95\% deles, uma medida isolada precisaria de \UmaQ\% de redução, contra \CadaQ\% em cada uma de duas (Fig.~4b). Os cinco parâmetros que formam $R_0$ têm influência quase igual sobre a taxa de ataque (|PRCC| entre 0,88 e 0,90), positiva para $a$ e $e$ e negativa para $K$, $r$ e $\delta$. A natalidade não teve efeito em um ano (PRCC~=~\PrccN).
+
+\begin{figure}[t]
+\centering\includegraphics[width=.97\textwidth]{fig4_importacao_robustez}
+\caption{Além do caso-base. (\textbf{a}) Infecções com entrada externa de vibriões e o mesmo $R_c=\ImpRc$. (\textbf{b}) Proporção dos 2.000 conjuntos de parâmetros em que o surto é impedido.}
+\end{figure}
+
+\section*{Discussão}
+O modelo separa duas perguntas que costumam se misturar. A primeira é se o surto se sustenta: para isso, água e esgoto se equivalem, e somente o produto $(1-x_a)(1-x_e)$ importa. A segunda é quantas pessoas adoecem quando a contaminação também vem de fora: aí o tratamento da água leva vantagem, mesmo com $R_c$ idêntico. O resultado é compatível com o observado em Pernambuco em 1992, quando a falta de água da rede foi o fator de maior peso\up{3}. Essa concordância não prova o mecanismo, pois aquele estudo é ecológico e nosso modelo não foi ajustado aos seus dados. Também não significa que o esgotamento seja dispensável: ele reduz a contaminação enviada às comunidades rio abaixo, benefício que um modelo de uma só comunidade não contabiliza.
+
+Na prática, os resultados favorecem metas moderadas e simultâneas em vez de uma única meta alta, e prioridade à água segura onde o manancial recebe contaminação de outros municípios. A margem de segurança importa: com 20\% em cada medida, $R_c=\RcAmbas$ fica tão perto de 1 que um pequeno erro nos parâmetros poderia reverter a conclusão, como mostra a Fig.~4b.
+
+O estudo tem limitações. (i) Os parâmetros são os de uma comunidade hipotética\up{6}, não estimativas para um município brasileiro; os números absolutos ilustram o mecanismo e não são previsões. (ii) Não há transmissão direta entre pessoas, que respondeu por 41\% a 95\% da transmissão estimada no Zimbábue\up{8}. Onde ela é forte, as reduções aqui calculadas são insuficientes. (iii) O compartimento $I$ não distingue casos leves de graves, e por isso a taxa de ataque não deve ser comparada à incidência notificada. (iv) O modelo é determinístico: com poucos infectados, como no equilíbrio endêmico do caso-base ($I\approx\EndemI$ pessoa), a doença poderia se extinguir ao acaso. (v) Chuvas, sazonalidade, vacinação e custos não foram incluídos. O próximo passo natural é ajustar o modelo a séries municipais de casos e de cobertura de saneamento.
+
+\section*{Métodos}
+\subsection*{Modelo}
+Partimos do modelo de Codeço\up{6} e acrescentamos a saída por mortalidade natural em $I$, as reduções $x_a$ e $x_e$ e a entrada externa $\phi$:
+\begin{align*}
+\frac{dS}{dt}&=n(H-S)-a(1-x_a)\frac{B}{K+B}S, & \frac{dI}{dt}&=a(1-x_a)\frac{B}{K+B}S-(r+n)I,\\
+\frac{dR}{dt}&=rI-nR, & \frac{dB}{dt}&=\phi+e(1-x_e)I-\delta B.
+\end{align*}
+A população $H=S+I+R$ é constante, e as mortes por cólera foram desprezadas. A Tabela 2 traz os valores usados, correspondentes à ``comunidade 2'' (epidêmica) do estudo original.
+
+\begin{table}[h]
+\centering\small
+\caption{Parâmetros do caso-base\up{6}. O artigo original informa $\delta$ como a diferença entre perda e crescimento dos vibriões.}
+\begin{tabular}{clcl}
+\toprule
+Símbolo & Significado & Valor & Unidade\\
+\midrule
+$H$ & população & 10.000 & pessoas\\
+$n$ & natalidade e mortalidade & 0,0001 & dia$^{-1}$\\
+$a$ & exposição à água contaminada & 1 & dia$^{-1}$\\
+$K$ & concentração com 50\% de chance de infecção & $10^6$ & células/mL\\
+$r$ & recuperação (infecção de 5 dias) & 0,2 & dia$^{-1}$\\
+$\delta$ & perda líquida de vibriões (cerca de 3 dias) & 0,33 & dia$^{-1}$\\
+$e$ & despejo por infectado & 10 & células/mL/dia/pessoa\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Número de reprodução}
+Usamos a matriz de próxima geração\up{10} com os compartimentos $(I,B)$, tratando o despejo na água como transição, e não como nova infecção:
+\[
+F=\begin{pmatrix}0&a(1-x_a)H/K\\0&0\end{pmatrix},\quad
+V=\begin{pmatrix}r+n&0\\-e(1-x_e)&\delta\end{pmatrix},\quad R_c=\rho(FV^{-1}).
+\]
+A equação~(\ref{eq:imp}) resulta de igualar $dI/dt$ e $dB/dt$ a zero com $S\approx H$ e $B\ll K$.
+
+\subsection*{Simulações e análise de sensibilidade}
+As equações foram integradas em Python com o método LSODA da biblioteca SciPy\up{11} (tolerâncias de $10^{-8}$), a partir de um infectado e água limpa; nos cenários com entrada externa, partimos de zero infectados. Na análise de sensibilidade, sorteamos 2.000 conjuntos por hipercubo latino, com distribuição uniforme de $\pm$50\% em $a$, $e$, $K$, $r$, $\delta$ e $n$, e calculamos o coeficiente de correlação parcial de postos (PRCC)\up{12} com a taxa de ataque em um ano.
+
+\subsection*{Verificação}
+Testes automáticos confirmam que o código reproduz os limiares de suscetíveis publicados por Codeço\up{6} (13.200 e 6.600 pessoas); que a fórmula fechada de $R_c$ coincide com o raio espectral de $FV^{-1}$; que a população se conserva; que a infecção só cresce quando $R_c>1$; e que o tamanho final da epidemia segue a equação clássica $z=1-e^{-R_0z}$ quando $n=0$ e $B\ll K$.
+
+\section*{Disponibilidade de código e dados}
+Código-fonte, testes, resultados e textos dos prompts de IA: \repositorio. O estudo não usa dados de pacientes. Todos os resultados numéricos são gerados pelo comando \texttt{python src/analises.py}.
+
+\section*{Uso de inteligência artificial}
+O código, as análises, as figuras e a redação foram produzidos com o assistente Claude (Anthropic), a partir do tema escolhido pelo autor. Os prompts estão no repositório, na pasta \texttt{prompts}. O autor é responsável pelo conteúdo final.
+
+\section*{Referências}
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.5pt,parsep=0pt,topsep=2pt,label=\arabic*.]\footnotesize
+\item World Health Organization. Global situation report for cholera, 2024. \textit{Wkly. Epidemiol. Rec.} \textbf{100}(36), 347--364 (2025).
+\item Ministério da Saúde. Cólera: situação epidemiológica. \url{https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/c/colera/situacao-epidemiologica} (acesso em dez. 2026).
+\item Gerolomo, M. \& Penna, M. L. F. Cólera e condições de vida da população. \textit{Rev. Saúde Pública} \textbf{34}, 342--347 (2000).
+\item Moura, C. TCE-PE aponta que menos de 30\% dos domicílios possuem coleta e tratamento de esgoto em Pernambuco. \textit{Diario de Pernambuco} (5 out. 2026).
+\item Keeling, M. J. \& Rohani, P. \textit{Modeling Infectious Diseases in Humans and Animals} (Princeton Univ. Press, 2008).
+\item Codeço, C. T. Endemic and epidemic dynamics of cholera: the role of the aquatic reservoir. \textit{BMC Infect. Dis.} \textbf{1}, 1 (2001). \url{https://doi.org/10.1186/1471-2334-1-1}
+\item Tien, J. H. \& Earn, D. J. D. Multiple transmission pathways and disease dynamics in a waterborne pathogen model. \textit{Bull. Math. Biol.} \textbf{72}, 1506--1533 (2010). \url{https://doi.org/10.1007/s11538-010-9507-6}
+\item Mukandavire, Z. et al. Estimating the reproductive numbers for the 2008--2009 cholera outbreaks in Zimbabwe. \textit{Proc. Natl. Acad. Sci. USA} \textbf{108}, 8767--8772 (2011). \url{https://doi.org/10.1073/pnas.1019712108}
+\item Taylor, D. L., Kahawita, T. M., Cairncross, S. \& Ensink, J. H. J. The impact of water, sanitation and hygiene interventions to control cholera: a systematic review. \textit{PLoS ONE} \textbf{10}, e0135676 (2015). \url{https://doi.org/10.1371/journal.pone.0135676}
+\item van den Driessche, P. \& Watmough, J. Reproduction numbers and sub-threshold endemic equilibria for compartmental models of disease transmission. \textit{Math. Biosci.} \textbf{180}, 29--48 (2002). \url{https://doi.org/10.1016/S0025-5564(02)00108-6}
+\item Virtanen, P. et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. \textit{Nat. Methods} \textbf{17}, 261--272 (2020).
+\item Marino, S., Hogue, I. B., Ray, C. J. \& Kirschner, D. E. A methodology for performing global uncertainty and sensitivity analysis in systems biology. \textit{J. Theor. Biol.} \textbf{254}, 178--196 (2008).
+\end{enumerate}
+\end{document}
